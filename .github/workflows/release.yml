@@ -1,0 +1,38 @@
+name: release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write # create the release and upload its assets
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: rebuild
+        run: PLATFORM=linux/amd64 NO_CACHE=1 scripts/build.sh out
+      - name: verify identical to the tagged files
+        run: |
+          cmp tesseract.wasm out/tesseract.wasm
+          cmp deu.traineddata out/deu.traineddata
+          cmp eng.traineddata out/eng.traineddata
+      - name: checksums
+        run: |
+          cd out
+          sha256sum tesseract.wasm deu.traineddata eng.traineddata > SHA256SUMS
+          cat SHA256SUMS
+      - name: create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "$TAG" --verify-tag \
+            --notes "Reproducible build; see THIRD_PARTY_NOTICES.md and docs/measurements.md." \
+            out/tesseract.wasm out/deu.traineddata out/eng.traineddata out/SHA256SUMS

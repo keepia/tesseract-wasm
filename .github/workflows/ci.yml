@@ -1,0 +1,43 @@
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  go:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: gofmt
+        run: test -z "$(gofmt -l .)" || (gofmt -l .; exit 1)
+      - name: go vet
+        run: go vet ./...
+      - name: go test
+        run: go test -count=1 ./...
+
+  # Rebuilds tesseract.wasm from the pinned sources on an amd64 runner and
+  # fails if a single byte differs from the committed files.
+  reproducible:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: build
+        run: PLATFORM=linux/amd64 NO_CACHE=1 scripts/build.sh out
+      - name: compare with the committed files
+        run: |
+          sha256sum tesseract.wasm deu.traineddata eng.traineddata
+          cmp tesseract.wasm out/tesseract.wasm
+          cmp deu.traineddata out/deu.traineddata
+          cmp eng.traineddata out/eng.traineddata

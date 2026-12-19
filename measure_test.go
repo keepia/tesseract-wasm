@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"runtime"
+	"runtime/debug"
 	"strconv"
 	"strings"
 	"syscall"
@@ -52,10 +53,9 @@ func TestMeasure(t *testing.T) {
 	for _, page := range []struct {
 		name string
 		img  []byte
-		g    func() (int, int)
 	}{
-		{"A4 text", text.Pix, nil},
-		{"A4 noise", noise.Pix, nil},
+		{"A4 text", text.Pix},
+		{"A4 noise", noise.Pix},
 	} {
 		e := newEngine(ctx, t, defaultOptions())
 		startInit := time.Now()
@@ -103,6 +103,7 @@ func TestMeasure(t *testing.T) {
 			t.Logf("A4 text: %d words recognised, first line %q", len(words), firstLine(out))
 		}
 		_ = e.rt.Close(ctx)
+		debug.FreeOSMemory()
 	}
 }
 

@@ -1,0 +1,26 @@
+cloudlibc sources (wasi-libc 1b72a152edb329d7b8400d03d5db85ede3dd13ac, libc-bottom-half/cloudlibc/) linked
+into tesseract.wasm. They are under BSD-2-Clause, see
+wasi-libc-cloudlibc-LICENSE.txt.
+
+libc-bottom-half/cloudlibc/src/libc/dirent/closedir.c
+libc-bottom-half/cloudlibc/src/libc/dirent/fdclosedir.c
+libc-bottom-half/cloudlibc/src/libc/dirent/fdopendir.c
+libc-bottom-half/cloudlibc/src/libc/dirent/opendirat.c
+libc-bottom-half/cloudlibc/src/libc/dirent/readdir.c
+libc-bottom-half/cloudlibc/src/libc/errno/errno.c
+libc-bottom-half/cloudlibc/src/libc/fcntl/fcntl.c
+libc-bottom-half/cloudlibc/src/libc/fcntl/openat.c
+libc-bottom-half/cloudlibc/src/libc/stdlib/_Exit.c
+libc-bottom-half/cloudlibc/src/libc/sys/stat/fstat.c
+libc-bottom-half/cloudlibc/src/libc/sys/stat/fstatat.c
+libc-bottom-half/cloudlibc/src/libc/sys/stat/mkdirat.c
+libc-bottom-half/cloudlibc/src/libc/sys/uio/readv.c
+libc-bottom-half/cloudlibc/src/libc/sys/uio/writev.c
+libc-bottom-half/cloudlibc/src/libc/time/CLOCK_MONOTONIC.c
+libc-bottom-half/cloudlibc/src/libc/time/CLOCK_REALTIME.c
+libc-bottom-half/cloudlibc/src/libc/time/clock_gettime.c
+libc-bottom-half/cloudlibc/src/libc/time/clock_nanosleep.c
+libc-bottom-half/cloudlibc/src/libc/time/time.c
+libc-bottom-half/cloudlibc/src/libc/unistd/lseek.c
+libc-bottom-half/cloudlibc/src/libc/unistd/read.c
+libc-bottom-half/cloudlibc/src/libc/unistd/readlinkat.c

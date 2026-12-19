@@ -9,6 +9,10 @@ wasi-sdk-x86_64-linux  35.0  92848e3c1e3ba924d88489232ab916af7e7ff143ae9dd5f0e43
 wasi-sdk-arm64-linux   35.0  9f80f1cf1a9fcbcd205a9ac1f0a73b3e979b1f21a91838969429a4fd6401c76d  https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-35/wasi-sdk-35.0-arm64-linux.tar.gz
 #   wasi-sdk 35.0 VERSION file: wasi-libc 1b72a152edb3 (1b72a152edb329d7b8400d03d5db85ede3dd13ac),
 #   llvm 5b10d2d74929 (5b10d2d74929eae78912771222c9855af97496f4), llvm-version 23.1.6
+#   The VERSION file reads "35.0+m" (upstream's marker for a modified tree at
+#   its build time). The toolchain and the sysroot (libc, libc++, libc++abi,
+#   compiler-rt) are prebuilt binaries from the pinned upstream release asset,
+#   not built from source here: trust on first use of that asset.
 
 cmake-x86_64-linux   4.5.2  0a00a79ae6bf9f829d9b88a9b1a770db7a5d6fc188cc18cdec698916ec9c257a  https://github.com/Kitware/CMake/releases/download/v4.5.2/cmake-4.5.2-linux-x86_64.tar.gz
 cmake-aarch64-linux  4.5.2  293b43e1be5c99147cdbe5eac3b217991df9da70657f45f04bf017d809faf553  https://github.com/Kitware/CMake/releases/download/v4.5.2/cmake-4.5.2-linux-aarch64.tar.gz

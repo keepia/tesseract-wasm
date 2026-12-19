@@ -33,6 +33,7 @@ const (
 	errTooLarge       = 3
 	errOutOfBounds    = 4
 	errInitFailed     = 6
+	errAlreadyInit    = 8
 )
 
 // memoryLimitPages caps linear memory in the tests (64 KiB pages): 1 GiB.
@@ -54,6 +55,7 @@ type engineOptions struct {
 	closeOnContextDone bool
 	fs                 wazero.FSConfig
 	env                map[string]string
+	memoryLimitPages   uint32 // 0: memoryLimitPages
 }
 
 func defaultOptions() engineOptions {
@@ -62,9 +64,13 @@ func defaultOptions() engineOptions {
 
 func newEngine(ctx context.Context, t testing.TB, o engineOptions) *engine {
 	t.Helper()
+	limit := uint32(memoryLimitPages)
+	if o.memoryLimitPages != 0 {
+		limit = o.memoryLimitPages
+	}
 	cfg := wazero.NewRuntimeConfigCompiler().
 		WithCoreFeatures(api.CoreFeaturesV2).
-		WithMemoryLimitPages(memoryLimitPages).
+		WithMemoryLimitPages(limit).
 		WithCloseOnContextDone(o.closeOnContextDone).
 		WithCompilationCache(cache())
 	rt := wazero.NewRuntimeWithConfig(ctx, cfg)
@@ -250,25 +256,59 @@ func TestRecognizeGermanAndEnglish(t *testing.T) {
 	}
 }
 
-// TestInitRejectsBrokenLanguageData: Tesseract itself only warns when the
-// second language fails to load; the shim must refuse to run without it.
-func TestInitRejectsBrokenLanguageData(t *testing.T) {
+// TestInitReturnsErrorCodes covers ocr_init's error paths on one instance:
+// bad arguments give code 2 and leave the instance uninitialised, broken
+// language data gives 6 (Tesseract itself only warns when the second
+// language fails to load), a second ocr_init gives 8, and the instance still
+// recognises afterwards.
+func TestInitReturnsErrorCodes(t *testing.T) {
 	ctx := context.Background()
-	junk := make([]byte, 4096)
-	for i := range junk {
-		junk[i] = byte(i * 7)
+	e := newEngine(ctx, t, defaultOptions())
+	deuData, engData := tesseract.Deu(), tesseract.Eng()
+	deu := e.put(ctx, t, deuData)
+	eng := e.put(ctx, t, engData)
+	junkData := make([]byte, 4096)
+	for i := range junkData {
+		junkData[i] = byte(i * 7)
 	}
-	for _, c := range []struct {
-		name     string
-		deu, eng []byte
+	junk := e.put(ctx, t, junkData)
+	memSize := e.mod.Memory().Size()
+	deuLen, engLen, junkLen := uint32(len(deuData)), uint32(len(engData)), uint32(len(junkData))
+
+	cases := []struct {
+		name                     string
+		deu, deuLen, eng, engLen uint32
+		want                     int32
 	}{
-		{"broken eng", tesseract.Deu(), junk},
-		{"broken deu", junk, tesseract.Eng()},
-	} {
-		e := newEngine(ctx, t, defaultOptions())
-		if rc := e.initWith(ctx, t, c.deu, c.eng); rc != errInitFailed {
-			t.Errorf("%s: ocr_init = %d, want %d", c.name, rc, errInitFailed)
+		{"null deu", 0, deuLen, eng, engLen, errBadArgument},
+		{"null eng", deu, deuLen, 0, engLen, errBadArgument},
+		{"zero deu length", deu, 0, eng, engLen, errBadArgument},
+		{"zero eng length", deu, deuLen, eng, 0, errBadArgument},
+		{"deu past end of memory", memSize - 8, 100, eng, engLen, errBadArgument},
+		{"eng past end of memory", deu, deuLen, eng, memSize, errBadArgument},
+		{"deu length above int32", deu, 1 << 31, eng, engLen, errBadArgument},
+		{"broken eng", deu, deuLen, junk, junkLen, errInitFailed},
+		{"broken deu", junk, junkLen, eng, engLen, errInitFailed},
+		{"valid", deu, deuLen, eng, engLen, errOK},
+		{"second init", deu, deuLen, eng, engLen, errAlreadyInit},
+	}
+	for _, c := range cases {
+		res, err := e.mod.ExportedFunction("ocr_init").Call(ctx, uint64(c.deu), uint64(c.deuLen), uint64(c.eng), uint64(c.engLen))
+		if err != nil {
+			t.Fatalf("%s: call failed (trap?): %v", c.name, err)
 		}
+		if rc := int32(res[0]); rc != c.want {
+			t.Errorf("%s: ocr_init = %d, want %d", c.name, rc, c.want)
+		}
+		if last := int32(e.call(ctx, t, "ocr_last_error")); last != c.want {
+			t.Errorf("%s: ocr_last_error = %d, want %d", c.name, last, c.want)
+		}
+	}
+
+	g := renderPage(t, 1700, 300, 46, sampleLines[:1])
+	text, code, err := e.recognize(ctx, t, g)
+	if err != nil || code != errOK || !strings.Contains(text, "Rechnungsbetrag") {
+		t.Fatalf("after the error cases: err %v, code %d, text %q", err, code, text)
 	}
 }
 

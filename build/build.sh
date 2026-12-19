@@ -11,7 +11,9 @@
 set -euo pipefail
 
 export LC_ALL=C TZ=UTC
-# Tesseract 5.5.5 release date (2026-11-26T00:00:00Z).
+# A fixed value (2025-11-26T00:00:00Z); any constant works. Nothing in the
+# output depends on it today (the only __DATE__/__TIME__ is in an MSVC-only
+# branch of Leptonica); it is set so that no input can embed the build time.
 export SOURCE_DATE_EPOCH=1764115200
 umask 022
 

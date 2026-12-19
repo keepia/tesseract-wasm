@@ -53,6 +53,26 @@ embedding app measures its own peak in its gate.
 Linear memory never shrinks during an instance's life; a fresh instance per
 document returns it.
 
+## Worst case: pages with many tiny components
+
+The A4 noise page is not the worst case. `TestMeasureWorstCase` runs
+pathological 9 Mpx pages (3000 x 3000), GOMAXPROCS=1, each in a fresh
+instance:
+
+| Page | Linear memory after the page | Time |
+|---|---|---|
+| gray noise | 1607 pages (100.4 MiB) | 8.8 s |
+| 3-px black/white checkerboard | 2137 pages (133.6 MiB) | 3.1 s |
+| 2-px black/white checkerboard | 4118 pages (257.4 MiB) | 5.3 s |
+
+A dithered or halftone scan resembles the checkerboards. Under a memory cap
+below what the page needs the call traps: the 2-px page with a 192 MiB cap
+ended with `wasm error: unreachable`, without a hang, and the host was not
+affected. An embedder sizes the cap for its worst fixture or treats the trap
+as "discard the instance". The second review of the first PR measured the
+same three figures independently (100, 133 and 257 MiB) and saw the same
+trap at 64, 48 and 32 MiB caps.
+
 ## Build options
 
 | Variant | `tesseract.wasm` | A4 text, GOMAXPROCS=1 | A4 noise, GOMAXPROCS=1 |

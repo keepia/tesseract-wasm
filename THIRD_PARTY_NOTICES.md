@@ -40,7 +40,12 @@ Not linked (checked in the link map): wasi-libc's `fts/` (BSD-3-Clause) and
 libtiff, giflib, libwebp, openjpeg, zlib). Leptonica's own readers and writers
 for uncompressed formats (BMP, PNM, SPIX) and its PDF/PS writers are linked
 because Tesseract references them; the shim never calls them (it passes raw
-pixels to `TessBaseAPI::SetImage`).
+pixels to `TessBaseAPI::SetImage`). Leptonica's `bmf.c` is linked too and
+carries its embedded bitmap font data from `src/bmfdata.h`: about 37 KB of
+base64 glyph bitmaps, which `bmf.c` describes as renderings of the
+Palatino-Roman typeface in nine sizes produced with GhostScript. The file is
+under Leptonica's own licence header and upstream declares no other licence
+for it. The shim never reaches `bmfCreate`.
 
 The build patches two sources and adds stubs (see `build/build.sh` and
 `build/wasi-compat.h`): the one `throw` in Tesseract's

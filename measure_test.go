@@ -107,6 +107,61 @@ func TestMeasure(t *testing.T) {
 	}
 }
 
+// TestMeasureWorstCase prints linear memory and time for pathological
+// pages at 9 Mpx (3000 x 3000): gray noise and 3-px and 2-px checkerboards
+// (a dithered or halftone scan). Same gate as TestMeasure.
+func TestMeasureWorstCase(t *testing.T) {
+	if os.Getenv("TESSERACT_WASM_MEASURE") != "1" {
+		t.Skip("set TESSERACT_WASM_MEASURE=1")
+	}
+	ctx := context.Background()
+	const w, h = 3000, 3000
+	for _, page := range []struct {
+		name string
+		img  []byte
+	}{
+		{"9 Mpx gray noise", noisePage(w, h).Pix},
+		{"9 Mpx 3-px checkerboard", checkerboard(w, h, 3)},
+		{"9 Mpx 2-px checkerboard", checkerboard(w, h, 2)},
+	} {
+		e := newEngine(ctx, t, defaultOptions())
+		e.init(ctx, t)
+		p := e.put(ctx, t, page.img)
+		start := time.Now()
+		_, code, err := e.recognizeRaw(ctx, t, p, w, h, w)
+		d := time.Since(start)
+		if err != nil {
+			t.Fatalf("%s: %v", page.name, err)
+		}
+		t.Logf("%s: code %d, %v, %d pages (%s) after the page",
+			page.name, code, d.Round(time.Millisecond), e.mod.Memory().Size()/65536, mib(int64(e.mod.Memory().Size())))
+		_ = e.rt.Close(ctx)
+		debug.FreeOSMemory()
+	}
+
+	// The 2-px page under a 192 MiB cap: the call must end (trap), not hang.
+	o := defaultOptions()
+	o.memoryLimitPages = 192 * 16
+	e := newEngine(ctx, t, o)
+	e.init(ctx, t)
+	p := e.put(ctx, t, checkerboard(w, h, 2))
+	_, code, err := e.recognizeRaw(ctx, t, p, w, h, w)
+	t.Logf("9 Mpx 2-px checkerboard, 192 MiB cap: code %d, err %v", code, err)
+}
+
+// checkerboard is a black and white checkerboard with n x n pixel squares.
+func checkerboard(w, h, n int) []byte {
+	b := make([]byte, w*h)
+	for y := 0; y < h; y++ {
+		for x := 0; x < w; x++ {
+			if (x/n+y/n)%2 == 0 {
+				b[y*w+x] = 255
+			}
+		}
+	}
+	return b
+}
+
 func a4Lines() []string {
 	base := []string{
 		"Rechnungsbetrag: 1.234,56 EUR fällig am 15. Januar",

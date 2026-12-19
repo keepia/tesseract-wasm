@@ -70,13 +70,25 @@ All exports are plain C functions; pointers are 32-bit guest addresses.
 |---|---|---|
 | `_initialize` | `() -> ()` | WASI reactor initialisation; call once (wazero: `WithStartFunctions("_initialize")`). |
 | `ocr_alloc` | `(n u32) -> ptr` | `malloc(n)` (n = 0 allocates 1 byte); 0 if out of memory. |
-| `ocr_free` | `(ptr) -> ()` | `free`. Also frees results of `ocr_recognize`. |
-| `ocr_init` | `(deu_ptr, deu_len, eng_ptr, eng_len u32) -> i32` | Loads `deu+eng` (LSTM only) from the two buffers. 0 = ok, otherwise an error code (also in `ocr_last_error`). Both buffers are copied; free them afterwards. Can be called once per instance. Fails unless exactly `deu` and `eng` load. |
+| `ocr_free` | `(ptr) -> ()` | `free`. Takes only pointers returned by `ocr_alloc` or `ocr_recognize`, each exactly once. It does not validate: a double free or any other pointer leaves the heap undefined. |
+| `ocr_init` | `(deu_ptr, deu_len, eng_ptr, eng_len u32) -> i32` | Loads `deu+eng` (LSTM only) from the two buffers. 0 = ok, otherwise an error code (also in `ocr_last_error`). Both buffers are copied; free them afterwards. Can be called once per instance. Fails unless the two buffers load as languages named `deu` and `eng` (the check is by name, not by content: swapped buffers are not detected). |
 | `ocr_recognize` | `(pixels ptr, w, h, stride i32) -> ptr` | Recognises one 8-bit gray page (one byte per pixel, rows `stride` bytes apart, `stride >= w`). Returns a NUL-terminated UTF-8 string allocated with `malloc`, or 0 on error (see `ocr_last_error`). |
-| `ocr_result_len` | `() -> u32` | Length in bytes, without the NUL, of the last result of `ocr_recognize` (0 after an error). |
+| `ocr_result_len` | `() -> u32` | Length in bytes, without the NUL, of the last result of `ocr_recognize` (0 after an error). A global of the last call: read it before the next call (single-threaded, one call at a time). |
 | `ocr_last_error` | `() -> i32` | Error code of the last `ocr_init` / `ocr_recognize`. |
 | `ocr_probe` | `(mode i32) -> i32` | Sandbox self-test for the embedding app's tests: mode 0 opens `/` and returns 1 on success; mode 1 opens the NUL-terminated path the host wrote into `ocr_probe_buf()` and returns 1 on success; mode 2 returns the number of environment entries. Other modes: -1. Under an empty FS config and no environment all three return 0. |
 | `ocr_probe_buf` | `() -> ptr` | Address of the 4096-byte path buffer for `ocr_probe(1)`. |
+
+Contract for the host:
+
+- One call at a time. Do not call any export from inside the
+  `keepia.progress` import: the module is not reentrant, and the outer call
+  then traps.
+- After any error returned by a `Call` (a trap, a closed module, a context
+  error), discard the instance and do not call it again. The runtime does not
+  close a trapped module by itself, and its heap may be inconsistent: after a
+  trap at the memory cap, for example, the next `ocr_alloc` returns 0.
+  An error code from `ocr_last_error` (with a normal return) is not such an
+  error; the instance stays usable.
 
 Import: `keepia.progress(step i32)`. Called with -1 once when each
 `ocr_recognize` starts, before any recognition work, and then from
@@ -115,11 +127,16 @@ Error codes:
 
 - Input: 8-bit gray only; `w`, `h`, `stride` ≤ 32768, `w*h` ≤ 64 Mpx. The
   embedding app should clamp pages to its own, smaller pixel cap.
-- Memory: about 23 MiB after `ocr_init`, 46 MiB after an A4 text page at
-  300 DPI, 97 MiB after an A4 noise page (see `docs/measurements.md`). Set a
-  memory limit in the runtime; at the limit `memory.grow` fails, and the call
-  returns an error or traps inside the sandbox (C++ allocation failures
-  abort), never crashing the host.
+- Memory: about 23 MiB after `ocr_init` and 46 MiB after an A4 text page at
+  300 DPI. Pages with many tiny connected components need far more: at 9 Mpx
+  (3000 x 3000), linear memory after the page was 100 MiB for gray noise,
+  134 MiB for a 3-px checkerboard and 257 MiB for a 2-px checkerboard
+  (dithered or halftone scans look like that); see `docs/measurements.md`.
+  Set a memory limit in the runtime. Below what a page needs, the call traps
+  (`wasm error: unreachable`; measured with the 2-px page at a 192 MiB cap):
+  contained in the sandbox, no hang, the host is untouched. Size the cap for
+  the worst page you must read, or treat the trap as "discard the instance"
+  and go on with a fresh one.
 - Speed: about 16 s per dense A4 page at 300 DPI on one core of an arm64 Mac
   (indicative).
 
@@ -154,8 +171,8 @@ sockets.
   directory mounts), no environment variables, no arguments, a memory limit,
   and `WithCloseOnContextDone(true)` with a deadline. `ocr_probe` lets the
   embedding app's tests verify that.
-- One instance per document; do not reuse an instance after a trap or a
-  cancelled call.
+- One instance per document; do not reuse an instance after a trap, a
+  cancelled call or any other error from a `Call`.
 - The module contains no image codecs (no libpng, libjpeg, libtiff, giflib,
   libwebp, openjpeg, zlib). Leptonica's own BMP/PNM/SPIX readers and PDF/PS
   writers are linked because Tesseract references them, but the shim only

@@ -129,7 +129,13 @@ int32_t ocr_init(const char *deu, uint32_t deu_len, const char *eng, uint32_t en
                            nullptr, 0, nullptr, nullptr, false, ReadFromMemory);
   g_eng = nullptr;
   g_eng_len = 0;
-  if (rc != 0) {
+  // Tesseract only warns when a language after the first fails to load, so
+  // check that exactly deu and eng are loaded.
+  std::vector<std::string> loaded;
+  if (rc == 0) {
+    api->GetLoadedLanguagesAsVector(&loaded);
+  }
+  if (rc != 0 || loaded.size() != 2 || loaded[0] != "deu" || loaded[1] != "eng") {
     delete api;
     return g_last_error = OCR_ERR_INIT_FAILED;
   }

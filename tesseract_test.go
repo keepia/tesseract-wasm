@@ -32,6 +32,7 @@ const (
 	errBadArgument    = 2
 	errTooLarge       = 3
 	errOutOfBounds    = 4
+	errInitFailed     = 6
 )
 
 // memoryLimitPages caps linear memory in the tests (64 KiB pages): 1 GiB.
@@ -128,14 +129,21 @@ func (e *engine) put(ctx context.Context, t testing.TB, b []byte) uint32 {
 
 func (e *engine) init(ctx context.Context, t testing.TB) {
 	t.Helper()
-	deu := e.put(ctx, t, tesseract.Deu())
-	eng := e.put(ctx, t, tesseract.Eng())
-	rc := e.call(ctx, t, "ocr_init", uint64(deu), uint64(len(tesseract.Deu())), uint64(eng), uint64(len(tesseract.Eng())))
-	if rc != 0 {
-		t.Fatalf("ocr_init = %d, last error %d", int32(rc), e.call(ctx, t, "ocr_last_error"))
+	if rc := e.initWith(ctx, t, tesseract.Deu(), tesseract.Eng()); rc != 0 {
+		t.Fatalf("ocr_init = %d, last error %d", rc, e.call(ctx, t, "ocr_last_error"))
 	}
+}
+
+// initWith calls ocr_init with the given buffers (freed afterwards) and
+// returns its result.
+func (e *engine) initWith(ctx context.Context, t testing.TB, deuData, engData []byte) int32 {
+	t.Helper()
+	deu := e.put(ctx, t, deuData)
+	eng := e.put(ctx, t, engData)
+	rc := int32(e.call(ctx, t, "ocr_init", uint64(deu), uint64(len(deuData)), uint64(eng), uint64(len(engData))))
 	e.call(ctx, t, "ocr_free", uint64(deu))
 	e.call(ctx, t, "ocr_free", uint64(eng))
+	return rc
 }
 
 // recognize runs ocr_recognize on a gray image and returns the text, or the
@@ -221,20 +229,45 @@ var sampleLines = []string{
 	"Rechnungsbetrag: 1.234,56 EUR",
 	"Prüfung der Unterlagen bis Freitag",
 	"Please pay this invoice within 14 days.",
+	"Registered Trademark™ of Example Ltd.",
 }
 
 func TestRecognizeGermanAndEnglish(t *testing.T) {
 	ctx := context.Background()
 	e := newEngine(ctx, t, defaultOptions())
 	e.init(ctx, t)
-	g := renderPage(t, 1700, 600, 46, sampleLines)
+	g := renderPage(t, 1700, 700, 46, sampleLines)
 	text, code, err := e.recognize(ctx, t, g)
 	if err != nil || code != errOK {
 		t.Fatalf("recognize: err %v, code %d", err, code)
 	}
-	for _, want := range []string{"Rechnungsbetrag", "Prüfung", "invoice"} {
+	// "™" is the English-only signal: the deu model alone reads it as a
+	// quote, so the test fails when eng is not really loaded.
+	for _, want := range []string{"Rechnungsbetrag", "Prüfung", "invoice", "Trademark™"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("text does not contain %q:\n%s", want, text)
+		}
+	}
+}
+
+// TestInitRejectsBrokenLanguageData: Tesseract itself only warns when the
+// second language fails to load; the shim must refuse to run without it.
+func TestInitRejectsBrokenLanguageData(t *testing.T) {
+	ctx := context.Background()
+	junk := make([]byte, 4096)
+	for i := range junk {
+		junk[i] = byte(i * 7)
+	}
+	for _, c := range []struct {
+		name     string
+		deu, eng []byte
+	}{
+		{"broken eng", tesseract.Deu(), junk},
+		{"broken deu", junk, tesseract.Eng()},
+	} {
+		e := newEngine(ctx, t, defaultOptions())
+		if rc := e.initWith(ctx, t, c.deu, c.eng); rc != errInitFailed {
+			t.Errorf("%s: ocr_init = %d, want %d", c.name, rc, errInitFailed)
 		}
 	}
 }
@@ -245,7 +278,7 @@ func TestProgressCalledAtStartAndFromMonitor(t *testing.T) {
 	e.init(ctx, t)
 	var steps []int32
 	e.progress = func(_ context.Context, step int32) { steps = append(steps, step) }
-	g := renderPage(t, 1700, 600, 46, sampleLines)
+	g := renderPage(t, 1700, 700, 46, sampleLines)
 	if _, code, err := e.recognize(ctx, t, g); err != nil || code != errOK {
 		t.Fatalf("recognize: err %v, code %d", err, code)
 	}

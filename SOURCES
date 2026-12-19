@@ -1,0 +1,26 @@
+# Pinned inputs of build/Dockerfile. Every entry is verified by SHA-256
+# during the build (ADD --checksum). Keep this file and the Dockerfile in step.
+#
+# name  version  sha256  url
+
+debian-trixie-slim  2026-12-18  index-digest:sha256:353279db7fe205451ab3aaf24621c31ce51c344b72fc8a1e9e8003dc03833747  docker.io/library/debian:trixie-slim
+
+wasi-sdk-x86_64-linux  35.0  92848e3c1e3ba924d88489232ab916af7e7ff143ae9dd5f0e437ee0ba4e88d72  https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-35/wasi-sdk-35.0-x86_64-linux.tar.gz
+wasi-sdk-arm64-linux   35.0  9f80f1cf1a9fcbcd205a9ac1f0a73b3e979b1f21a91838969429a4fd6401c76d  https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-35/wasi-sdk-35.0-arm64-linux.tar.gz
+#   wasi-sdk 35.0 VERSION file: wasi-libc 1b72a152edb3 (1b72a152edb329d7b8400d03d5db85ede3dd13ac),
+#   llvm 5b10d2d74929 (5b10d2d74929eae78912771222c9855af97496f4), llvm-version 23.1.6
+#   The VERSION file reads "35.0+m" (upstream's marker for a modified tree at
+#   its build time). The toolchain and the sysroot (libc, libc++, libc++abi,
+#   compiler-rt) are prebuilt binaries from the pinned upstream release asset,
+#   not built from source here: trust on first use of that asset.
+
+cmake-x86_64-linux   4.5.2  0a00a79ae6bf9f829d9b88a9b1a770db7a5d6fc188cc18cdec698916ec9c257a  https://github.com/Kitware/CMake/releases/download/v4.5.2/cmake-4.5.2-linux-x86_64.tar.gz
+cmake-aarch64-linux  4.5.2  293b43e1be5c99147cdbe5eac3b217991df9da70657f45f04bf017d809faf553  https://github.com/Kitware/CMake/releases/download/v4.5.2/cmake-4.5.2-linux-aarch64.tar.gz
+ninja-x86_64-linux   1.13.2  5749cbc4e668273514150a80e387a957f933c6ed3f5f11e03fb30955e2bbead6  https://github.com/ninja-build/ninja/releases/download/v1.13.2/ninja-linux.zip
+ninja-aarch64-linux  1.13.2  fd2cacc8050a7f12a16a2e48f9e06fca5c14fc4c2bee2babb67b58be17a607fc  https://github.com/ninja-build/ninja/releases/download/v1.13.2/ninja-linux-aarch64.zip
+
+tesseract  5.5.5   b02cf6f37cfc95be5bf7e4b2d39e51997b1ac41f7beb4e2bd16777bb67561c79  https://github.com/tesseract-ocr/tesseract/archive/refs/tags/5.5.5.tar.gz
+leptonica  1.87.0  c73363397f96eb1295602bf44d708a994ad42046c791bf03ea0505d829bdb6a7  https://github.com/DanBloomberg/leptonica/releases/download/1.87.0/leptonica-1.87.0.tar.gz
+
+tessdata_fast-deu  87416418657359cb625c412a48b6e1d6d41c29bd  19d219bbb6672c869d20a9636c6816a81eb9a71796cb93ebe0cb1530e2cdb22d  https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/87416418657359cb625c412a48b6e1d6d41c29bd/deu.traineddata
+tessdata_fast-eng  87416418657359cb625c412a48b6e1d6d41c29bd  7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2  https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/87416418657359cb625c412a48b6e1d6d41c29bd/eng.traineddata

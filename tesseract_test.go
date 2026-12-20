@@ -22,7 +22,7 @@ import (
 	"golang.org/x/image/font/opentype"
 	"golang.org/x/image/math/fixed"
 
-	tesseract "github.com/keepia/tesseract-wasm"
+	tesseract "github.com/pklnx/tesseract-wasm"
 )
 
 // Error codes of ocr_last_error (shim/shim.cpp).

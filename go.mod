@@ -1,4 +1,4 @@
-module github.com/keepia/tesseract-wasm
+module github.com/pklnx/tesseract-wasm
 
 go 1.27.0
 

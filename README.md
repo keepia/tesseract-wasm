@@ -31,7 +31,7 @@ Figures (compile time, memory, seconds per page): `docs/measurements.md`.
 
 ```go
 import (
-	"github.com/keepia/tesseract-wasm"
+	"github.com/pklnx/tesseract-wasm"
 	"github.com/tetratelabs/wazero"
 	"github.com/tetratelabs/wazero/imports/wasi_snapshot_preview1"
 )

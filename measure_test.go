@@ -16,7 +16,7 @@ import (
 	"github.com/tetratelabs/wazero"
 	"github.com/tetratelabs/wazero/api"
 
-	tesseract "github.com/keepia/tesseract-wasm"
+	tesseract "github.com/pklnx/tesseract-wasm"
 )
 
 // TestMeasure prints the figures of docs/measurements.md. It is skipped
